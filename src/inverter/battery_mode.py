@@ -4,8 +4,8 @@ output priority, charger source, the program 12/13 hold and whether program 11 g
 - normal: house on battery (SBU); at Low Battery Protection SOC the house moves to grid (SUB) and
   grid-charges up to Grid Stop Charging SOC, then back to battery
 - economy: never grid-charges; at Low Battery Protection SOC the house moves to grid and the battery
-  takes solar only, until PV covers the house consumption plus the inverter's own draw, then back to
-  battery (SBU, solar only)
+  takes solar only, until it is ECONOMY_RESUME_MARGIN_PCT above Low Battery Protection SOC, then back
+  to battery (SBU, solar only); with no sun it rests at Low Battery Protection SOC with the house on grid
 - quick_grid: house on grid, grid-charging whenever SOC is below Grid Quick Charge SOC; at the target
   the house runs on battery with solar only, and grid charging resumes QUICK_GRID_RESUME_MARGIN_PCT below
 
@@ -39,15 +39,13 @@ STATE_SETTINGS = {
 
 INVERTER_CAPACITY_STOP_MARGIN_PCT = 10
 NO_BATTERY_CONFIRM_CYCLES = 12
-# PV must cover (or stop covering) the house this many cycles (about a minute) before economy moves the house
-PV_SURPLUS_CONFIRM_CYCLES = 12
-# the inverter draws this itself on top of the AC output it reports, so PV must cover both
-INVERTER_SELF_CONSUMPTION_W = 80
 QUICK_GRID_RESUME_MARGIN_PCT = 5
+# economy returns to battery this far above Low Battery Protection SOC; the gap stops SBU/SUB flapping
+ECONOMY_RESUME_MARGIN_PCT = 10
 
 
 class BatteryMode:
-    """Chooses output priority, charger source and grid holds from the selected mode, SOC and PV surplus."""
+    """Chooses output priority, charger source and grid holds from the selected mode and SOC."""
 
     def __init__(self, low_battery_protection_soc_pct, grid_stop_charging_soc_pct, grid_quick_charge_soc_pct):
         self.selected_mode = BATTERY_MODE_DEFAULT
@@ -59,8 +57,6 @@ class BatteryMode:
         self._no_battery_active = False
         self._battery_absent_cycles = 0
         self._battery_present_cycles = 0
-        self._pv_surplus = False
-        self._pv_surplus_change_cycles = 0
         self._first_update_done = False
         self._last_decision_inputs = None
 
@@ -123,12 +119,10 @@ class BatteryMode:
         if self.selected_mode != "quick_grid":
             self._on_grid = True
 
-    def update(self, estimated_soc_pct, battery_present, inverter_capacity_pct=None, bms_available=False,
-               pv_power_w=0, load_power_w=0):
+    def update(self, estimated_soc_pct, battery_present, inverter_capacity_pct=None, bms_available=False):
         presence_change = self._update_battery_presence(battery_present, bms_available)
         if presence_change is not None or self._no_battery_active or not battery_present:
             return presence_change
-        self._update_pv_surplus(pv_power_w, load_power_w)
         was_on_grid = self._on_grid
         self._last_decision_inputs = (estimated_soc_pct, inverter_capacity_pct, bms_available)
         self._on_grid = self._decide_on_grid(*self._last_decision_inputs)
@@ -138,15 +132,13 @@ class BatteryMode:
 
     def _decide_on_grid(self, estimated_soc_pct, inverter_capacity_pct, bms_available):
         soc_is_low = self._is_soc_low(estimated_soc_pct, inverter_capacity_pct, bms_available)
-        if self.selected_mode == "normal":
-            if self._on_grid:
-                return estimated_soc_pct < self.grid_stop_charging_soc_pct
+        if self.selected_mode == "quick_grid":
+            return self._decide_quick_grid_on_grid(estimated_soc_pct)
+        if not self._on_grid:
             return soc_is_low
         if self.selected_mode == "economy":
-            if self._on_grid:
-                return not self._pv_surplus
-            return soc_is_low and not self._pv_surplus
-        return self._decide_quick_grid_on_grid(estimated_soc_pct)
+            return estimated_soc_pct < self.low_battery_protection_soc_pct + ECONOMY_RESUME_MARGIN_PCT
+        return estimated_soc_pct < self.grid_stop_charging_soc_pct
 
     def _decide_quick_grid_on_grid(self, estimated_soc_pct):
         if estimated_soc_pct >= self.grid_quick_charge_soc_pct:
@@ -155,16 +147,6 @@ class BatteryMode:
         if not self._quick_grid_target_reached or self._on_grid:
             return True
         return estimated_soc_pct <= self.grid_quick_charge_soc_pct - QUICK_GRID_RESUME_MARGIN_PCT
-
-    def _update_pv_surplus(self, pv_power_w, load_power_w):
-        surplus_now = pv_power_w > load_power_w + INVERTER_SELF_CONSUMPTION_W
-        if surplus_now == self._pv_surplus:
-            self._pv_surplus_change_cycles = 0
-            return
-        self._pv_surplus_change_cycles += 1
-        if self._pv_surplus_change_cycles >= PV_SURPLUS_CONFIRM_CYCLES:
-            self._pv_surplus = surplus_now
-            self._pv_surplus_change_cycles = 0
 
     def _update_battery_presence(self, battery_present, bms_available):
         # Decide immediately on the first reading after start; debounce only later changes.

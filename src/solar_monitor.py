@@ -453,8 +453,7 @@ class SolarMonitor:
         self._check_bms_offline_fallback(inverter_data, bms_available, battery_present, now)
 
         if inverter_data is not None or bms_available:
-            load_power_w = inverter_data.get("ac_output_power_w", 0) if inverter_data is not None else 0
-            self._apply_battery_mode(estimated_soc, battery_present, bms_available, pv_total_power_w, load_power_w)
+            self._apply_battery_mode(estimated_soc, battery_present, bms_available)
         if inverter_data is not None:
             self._apply_voltage_thresholds()
             self._apply_max_utility_charging_current()
@@ -689,14 +688,14 @@ class SolarMonitor:
             self.actual_utility_charging_current_a = actual_utility_charging_current_a
             self._failed_utility_charging_current_a = None
 
-    def _apply_battery_mode(self, estimated_soc, battery_present, bms_available, pv_power_w, load_power_w):
+    def _apply_battery_mode(self, estimated_soc, battery_present, bms_available):
         inverter_capacity_pct = None
 
         if self.inverter.last_data is not None:
             inverter_capacity_pct = self.inverter.last_data.get("battery_capacity_pct")
 
         mode_change = self.battery_mode.update(
-            estimated_soc, battery_present, inverter_capacity_pct, bms_available, pv_power_w, load_power_w,
+            estimated_soc, battery_present, inverter_capacity_pct, bms_available,
         )
 
         if mode_change is not None:

@@ -1,6 +1,6 @@
 from inverter.battery_mode import (
-    BatteryMode, BATTERY_MODES, BATTERY_MODE_DEFAULT, INVERTER_SELF_CONSUMPTION_W, NO_BATTERY_CONFIRM_CYCLES,
-    PV_SURPLUS_CONFIRM_CYCLES, QUICK_GRID_RESUME_MARGIN_PCT, STATE_SETTINGS,
+    BatteryMode, BATTERY_MODES, BATTERY_MODE_DEFAULT, NO_BATTERY_CONFIRM_CYCLES, QUICK_GRID_RESUME_MARGIN_PCT,
+    STATE_SETTINGS, ECONOMY_RESUME_MARGIN_PCT,
 )
 
 
@@ -10,8 +10,8 @@ def create_battery_mode(mode_name=BATTERY_MODE_DEFAULT):
     return mode
 
 
-def update(mode, soc, pv_power_w=0, load_power_w=500):
-    return mode.update(soc, battery_present=True, bms_available=True, pv_power_w=pv_power_w, load_power_w=load_power_w)
+def update(mode, soc):
+    return mode.update(soc, battery_present=True, bms_available=True)
 
 
 def confirm_no_battery(mode):
@@ -19,11 +19,6 @@ def confirm_no_battery(mode):
     for _ in range(NO_BATTERY_CONFIRM_CYCLES):
         result = mode.update(0, battery_present=False, bms_available=False) or result
     return result
-
-
-def confirm_pv_surplus(mode, soc):
-    for _ in range(PV_SURPLUS_CONFIRM_CYCLES):
-        update(mode, soc, pv_power_w=2000, load_power_w=500)
 
 
 def assert_on_grid_charging(mode):
@@ -103,47 +98,28 @@ class TestEconomyMode:
         assert (mode.desired_output_priority, mode.desired_charger_source) == ("SUB", "no_grid_charging")
         assert mode.holds_load_on_grid is True
 
-    def test_stays_on_grid_while_pv_below_house_consumption(self):
+    def test_stays_on_grid_below_resume_soc(self):
         mode = create_battery_mode("economy")
-        update(mode, 10)
-        for _ in range(PV_SURPLUS_CONFIRM_CYCLES * 2):
-            update(mode, 10, pv_power_w=400, load_power_w=500)
-        assert mode.state == "economy_grid"
+        update(mode, 7)
+        for soc in (10, 16, 17, 16 + ECONOMY_RESUME_MARGIN_PCT - 1):
+            update(mode, soc)
+            assert mode.state == "economy_grid"
 
-    def test_stays_on_grid_while_pv_covers_house_but_not_inverter_draw(self):
+    def test_resume_soc_returns_house_to_battery(self):
         mode = create_battery_mode("economy")
-        update(mode, 10)
-        for _ in range(PV_SURPLUS_CONFIRM_CYCLES * 2):
-            update(mode, 10, pv_power_w=500 + INVERTER_SELF_CONSUMPTION_W, load_power_w=500)
-        assert mode.state == "economy_grid"
-
-    def test_pv_covering_house_and_inverter_draw_returns_house_to_battery(self):
-        mode = create_battery_mode("economy")
-        update(mode, 10)
-        for _ in range(PV_SURPLUS_CONFIRM_CYCLES):
-            update(mode, 10, pv_power_w=501 + INVERTER_SELF_CONSUMPTION_W, load_power_w=500)
+        update(mode, 7)
+        update(mode, 16 + ECONOMY_RESUME_MARGIN_PCT)
         assert mode.state == "economy_battery"
         assert_on_battery(mode, "no_grid_charging")
 
-    def test_pv_surplus_returns_house_to_battery(self):
+    def test_stays_on_battery_down_to_low_battery_protection(self):
         mode = create_battery_mode("economy")
-        update(mode, 10)
-        confirm_pv_surplus(mode, 10)
-        assert mode.state == "economy_battery"
-        assert_on_battery(mode, "no_grid_charging")
-
-    def test_short_pv_surplus_does_not_move_house(self):
-        mode = create_battery_mode("economy")
-        update(mode, 10)
-        for _ in range(PV_SURPLUS_CONFIRM_CYCLES - 1):
-            update(mode, 10, pv_power_w=2000, load_power_w=500)
+        update(mode, 60)
+        for soc in (50, 30, 17):
+            update(mode, soc)
+            assert mode.state == "economy_battery"
+        update(mode, 16)
         assert mode.state == "economy_grid"
-
-    def test_low_battery_with_pv_surplus_stays_on_battery(self):
-        mode = create_battery_mode("economy")
-        confirm_pv_surplus(mode, 30)
-        update(mode, 12, pv_power_w=2000, load_power_w=500)
-        assert mode.state == "economy_battery"
 
 
 class TestQuickGridMode:
