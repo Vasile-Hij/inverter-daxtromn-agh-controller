@@ -386,6 +386,7 @@ class SolarMonitor:
 
         if initial_priority is not None:
             self.last_applied_priority = initial_priority
+            self.battery_mode.resume_from_inverter(initial_priority)
             print(f"initial output priority: {initial_priority}", flush=True)
 
         self.actual_voltage_thresholds = self.inverter.query_battery_voltage_thresholds()

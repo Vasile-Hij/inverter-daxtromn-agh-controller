@@ -114,12 +114,19 @@ class BatteryMode:
         if mode_name == self.selected_mode:
             return True
         self.selected_mode = mode_name
-        self._on_grid = False
         self._quick_grid_target_reached = False
-        # decide the new mode's state now from the last reading, so the inverter never gets the old one for a cycle
+        # decide the new mode's state now from the last reading, so the inverter never gets the old one for a cycle;
+        # before any reading the hold resumed from the inverter stays
         if self._last_decision_inputs is not None and not self._no_battery_active:
+            self._on_grid = False
             self._on_grid = self._decide_on_grid(*self._last_decision_inputs)
         return True
+
+    def resume_from_inverter(self, output_priority):
+        # every on-grid state uses SUB, so an inverter already on SUB at start keeps the grid hold and its
+        # resume threshold instead of jumping to battery on the first reading above Low Battery Protection
+        if output_priority == "SUB":
+            self._on_grid = True
 
     def accept_inverter_protection(self):
         if self.selected_mode != "quick_grid":
