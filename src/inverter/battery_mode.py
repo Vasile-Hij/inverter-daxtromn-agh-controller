@@ -59,6 +59,7 @@ class BatteryMode:
         self._battery_present_cycles = 0
         self._first_update_done = False
         self._last_decision_inputs = None
+        self._state_decided = False
 
     @property
     def state(self):
@@ -102,6 +103,11 @@ class BatteryMode:
     def is_no_battery_active(self):
         return self._no_battery_active
 
+    @property
+    def is_state_decided(self):
+        # until a real reading decides the state, the default (house on battery) must never reach the inverter
+        return self._state_decided
+
     def select(self, mode_name):
         if mode_name not in BATTERY_MODES:
             return False
@@ -118,11 +124,15 @@ class BatteryMode:
     def accept_inverter_protection(self):
         if self.selected_mode != "quick_grid":
             self._on_grid = True
+            self._state_decided = True
 
     def update(self, estimated_soc_pct, battery_present, inverter_capacity_pct=None, bms_available=False):
         presence_change = self._update_battery_presence(battery_present, bms_available)
+        if self._no_battery_active:
+            self._state_decided = True
         if presence_change is not None or self._no_battery_active or not battery_present:
             return presence_change
+        self._state_decided = True
         was_on_grid = self._on_grid
         self._last_decision_inputs = (estimated_soc_pct, inverter_capacity_pct, bms_available)
         self._on_grid = self._decide_on_grid(*self._last_decision_inputs)

@@ -700,6 +700,8 @@ class SolarMonitor:
 
         if mode_change is not None:
             print(f"battery mode: {mode_change}", flush=True)
+        if not self.battery_mode.is_state_decided:
+            return
 
         self._apply_output_priority()
         self._apply_charger_source()
