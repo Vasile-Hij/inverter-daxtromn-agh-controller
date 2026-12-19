@@ -28,9 +28,9 @@ Battery mode (HA select) is the global trigger: each state sets program 01 (outp
 | Battery mode | State | When | 01 | 16 | 12 / 13 | 11 |
 |---|---|---|---|---|---|---|
 | normal | house on battery | default | SBU | PCP01 | HA values | 2A |
-| normal | house on grid, grid charging | SOC ≤ Low Battery Protection until Grid Stop Charging | SUB | PCP01 | 51 / 58V | Normal Grid Charging Current (50A ≈ 2.6kW) |
-| economy | house on battery | default, or PV above house load for ~1 min | SBU | PCP02 | HA values | 2A |
-| economy | house on grid, battery resting | SOC ≤ Low Battery Protection and PV below house load | SUB | PCP02 | 51 / 58V | 2A |
+| normal | house on grid, grid charging | SOC < Low Battery Protection until Grid Stop Charging | SUB | PCP01 | 51 / 58V | Normal Grid Charging Current (50A ≈ 2.6kW) |
+| economy | house on battery | default, down to Low Battery Protection | SBU | PCP02 | HA values | 2A |
+| economy | house on grid, battery resting | SOC < Low Battery Protection until 10% above it | SUB | PCP02 | 51 / 58V | 2A |
 | quick_grid | house on grid, grid charging | SOC below Grid Quick Charge (after reaching it: 5% below) | SUB | PCP01 | 51 / 58V | Quick Grid Charging Current (90A ≈ 4.7kW) |
 | quick_grid | house on battery | SOC at Grid Quick Charge | SBU | PCP02 | HA values | 2A |
 | any | no battery | BMS cut off for 60s | SUB | PCP02 | 51 / 58V | 2A |

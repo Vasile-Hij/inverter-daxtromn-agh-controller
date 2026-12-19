@@ -65,7 +65,7 @@ class TestNormalMode:
 
     def test_low_battery_moves_house_to_grid_and_grid_charges(self):
         mode = create_battery_mode("normal")
-        assert update(mode, 16) is not None
+        assert update(mode, 15) is not None
         assert mode.state == "normal_grid"
         assert_on_grid_charging(mode)
         assert mode.is_low_battery_active is True
@@ -93,7 +93,7 @@ class TestEconomyMode:
 
     def test_low_battery_moves_house_to_grid_battery_resting(self):
         mode = create_battery_mode("economy")
-        update(mode, 16)
+        update(mode, 15)
         assert mode.state == "economy_grid"
         assert (mode.desired_output_priority, mode.desired_charger_source) == ("SUB", "no_grid_charging")
         assert mode.holds_load_on_grid is True
@@ -115,10 +115,10 @@ class TestEconomyMode:
     def test_stays_on_battery_down_to_low_battery_protection(self):
         mode = create_battery_mode("economy")
         update(mode, 60)
-        for soc in (50, 30, 17):
+        for soc in (50, 30, 18, 17, 16):
             update(mode, soc)
             assert mode.state == "economy_battery"
-        update(mode, 16)
+        update(mode, 15)
         assert mode.state == "economy_grid"
 
 

@@ -1,11 +1,11 @@
 """Battery modes, selected from Home Assistant. Battery mode is the global trigger: every state sets
 output priority, charger source, the program 12/13 hold and whether program 11 grid-charges.
 
-- normal: house on battery (SBU); at Low Battery Protection SOC the house moves to grid (SUB) and
+- normal: house on battery (SBU); below Low Battery Protection SOC the house moves to grid (SUB) and
   grid-charges up to Grid Stop Charging SOC, then back to battery
-- economy: never grid-charges; at Low Battery Protection SOC the house moves to grid and the battery
+- economy: never grid-charges; below Low Battery Protection SOC the house moves to grid and the battery
   takes solar only, until it is ECONOMY_RESUME_MARGIN_PCT above Low Battery Protection SOC, then back
-  to battery (SBU, solar only); with no sun it rests at Low Battery Protection SOC with the house on grid
+  to battery (SBU, solar only); with no sun it rests just below Low Battery Protection SOC with the house on grid
 - quick_grid: house on grid, grid-charging whenever SOC is below Grid Quick Charge SOC; at the target
   the house runs on battery with solar only, and grid charging resumes QUICK_GRID_RESUME_MARGIN_PCT below
 
@@ -188,7 +188,7 @@ class BatteryMode:
 
     def _is_soc_low(self, estimated_soc_pct, inverter_capacity_pct, bms_available):
         if bms_available:
-            return estimated_soc_pct <= self.low_battery_protection_soc_pct
+            return estimated_soc_pct < self.low_battery_protection_soc_pct
         inverter_stop_threshold = self.low_battery_protection_soc_pct + INVERTER_CAPACITY_STOP_MARGIN_PCT
         return (inverter_capacity_pct is not None
                 and inverter_capacity_pct <= inverter_stop_threshold)

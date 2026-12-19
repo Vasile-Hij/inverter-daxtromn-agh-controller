@@ -381,13 +381,16 @@ class SolarMonitor:
         self.client.connect(settings.MQTT_HOST, settings.MQTT_PORT)
         self.client.loop_start()
 
-    def _load_initial_inverter_state(self):
+    def _load_initial_output_priority(self):
         initial_priority = self.inverter.query_output_source_priority()
 
         if initial_priority is not None:
             self.last_applied_priority = initial_priority
             self.battery_mode.resume_from_inverter(initial_priority)
             print(f"initial output priority: {initial_priority}", flush=True)
+
+    def _load_initial_inverter_state(self):
+        self._load_initial_output_priority()
 
         self.actual_voltage_thresholds = self.inverter.query_battery_voltage_thresholds()
         print(f"initial program 12/13: {self.actual_voltage_thresholds}", flush=True)
@@ -655,6 +658,9 @@ class SolarMonitor:
                   "forcing grid charging (SUB + grid_charging)", flush=True)
 
     def _verify_inverter_mode(self, estimated_soc, battery_present, now):
+        # the first priority read belongs to _load_initial_output_priority, which also resumes the grid hold
+        if self.last_applied_priority is None:
+            return
         if self._last_mode_verify_time is not None:
             if (now - self._last_mode_verify_time) < MODE_VERIFY_INTERVAL_SECONDS:
                 return
@@ -690,6 +696,12 @@ class SolarMonitor:
             self._failed_utility_charging_current_a = None
 
     def _apply_battery_mode(self, estimated_soc, battery_present, bms_available):
+        # SOC alone cannot tell a rising battery from a falling one; only the inverter's priority can
+        if self.last_applied_priority is None:
+            self._load_initial_output_priority()
+        if self.last_applied_priority is None:
+            return
+
         inverter_capacity_pct = None
 
         if self.inverter.last_data is not None:
