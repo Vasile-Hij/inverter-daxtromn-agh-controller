@@ -4,8 +4,9 @@ output priority, charger source, the program 12/13 hold and whether program 11 g
 - normal: house on battery (SBU); at Low Battery Protection SOC the house moves to grid (SUB) and
   grid-charges up to Grid Stop Charging SOC, then back to battery
 - economy: never grid-charges; at Low Battery Protection SOC the house moves to grid and the battery
-  takes solar only, until PV covers the house consumption plus the inverter's own draw, then back to
-  battery (SBU, solar only)
+  takes solar only; it stays on grid whatever the PV until SOC recovers ECONOMY_RESUME_MARGIN_PCT above
+  Low Battery Protection SOC and PV covers the house consumption plus the inverter's own draw, then back
+  to battery (SBU, solar only)
 - quick_grid: house on grid, grid-charging whenever SOC is below Grid Quick Charge SOC; at the target
   the house runs on battery with solar only, and grid charging resumes QUICK_GRID_RESUME_MARGIN_PCT below
 
@@ -44,6 +45,9 @@ PV_SURPLUS_CONFIRM_CYCLES = 12
 # the inverter draws this itself on top of the AC output it reports, so PV must cover both
 INVERTER_SELF_CONSUMPTION_W = 80
 QUICK_GRID_RESUME_MARGIN_PCT = 5
+# economy returns the house to battery only this far above Low Battery Protection SOC, so a nearly empty
+# pack is never put back under a load PV cannot cover
+ECONOMY_RESUME_MARGIN_PCT = 5
 
 
 class BatteryMode:
@@ -143,10 +147,16 @@ class BatteryMode:
                 return estimated_soc_pct < self.grid_stop_charging_soc_pct
             return soc_is_low
         if self.selected_mode == "economy":
-            if self._on_grid:
-                return not self._pv_surplus
-            return soc_is_low and not self._pv_surplus
+            return self._decide_economy_on_grid(estimated_soc_pct, soc_is_low)
         return self._decide_quick_grid_on_grid(estimated_soc_pct)
+
+    def _decide_economy_on_grid(self, estimated_soc_pct, soc_is_low):
+        if soc_is_low:
+            return True
+        if not self._on_grid:
+            return False
+        soc_recovered = estimated_soc_pct >= self.low_battery_protection_soc_pct + ECONOMY_RESUME_MARGIN_PCT
+        return not (soc_recovered and self._pv_surplus)
 
     def _decide_quick_grid_on_grid(self, estimated_soc_pct):
         if estimated_soc_pct >= self.grid_quick_charge_soc_pct:
