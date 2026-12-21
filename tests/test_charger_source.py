@@ -20,6 +20,7 @@ def make_monitor(selected_mode="normal"):
     monitor.grid_limiter = GridLimiter(32, (1800, 3600, 7200))
     monitor._bms_offline_fallback_active = False
     monitor.last_applied_charger_source = None
+    monitor.actual_total_charging_current_a = 60
     monitor.inverter = MagicMock()
     monitor.inverter.set_charger_source.return_value = True
     monitor._apply_charger_source = SolarMonitor._apply_charger_source.__get__(monitor)
@@ -77,7 +78,7 @@ class TestLockoutRepeatReset:
         assert monitor.grid_limiter.lockout_count == 1
 
 
-class TestEconomyNeverChargesFromGrid:
+class TestEconomyChargerSource:
 
     def test_low_battery_stays_without_grid_charging(self):
         monitor = make_monitor("economy")
@@ -85,6 +86,22 @@ class TestEconomyNeverChargesFromGrid:
         monitor._apply_charger_source()
         assert monitor.last_applied_charger_source == "no_grid_charging"
         monitor.inverter.set_charger_source.assert_called_with("PCP02")
+
+    def test_rescue_grid_charges_unless_locked_out(self):
+        monitor = make_monitor("economy")
+        monitor.battery_mode.update(3, battery_present=True, bms_available=True)
+        monitor._apply_charger_source()
+        assert monitor.last_applied_charger_source == "grid_charging"
+        monitor.grid_limiter.update(35, True, 100)
+        monitor._apply_charger_source()
+        assert monitor.last_applied_charger_source == "no_grid_charging"
+
+    def test_rescue_waits_for_the_confirmed_current_limit(self):
+        monitor = make_monitor("economy")
+        monitor.actual_total_charging_current_a = 100
+        monitor.battery_mode.update(3, battery_present=True, bms_available=True)
+        monitor._apply_charger_source()
+        assert monitor.last_applied_charger_source == "no_grid_charging"
 
     def test_bms_offline_fallback_stays_without_grid_charging(self):
         monitor = make_monitor("economy")

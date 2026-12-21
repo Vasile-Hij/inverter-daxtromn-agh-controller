@@ -85,10 +85,10 @@ class TestNormalMode:
 
 class TestEconomyMode:
 
-    def test_never_charges_from_grid(self):
+    def test_low_battery_does_not_charge_from_grid(self):
         mode = create_battery_mode("economy")
         update(mode, 10)
-        assert mode.never_charges_from_grid is True
+        assert mode.skips_fallback_grid_charging is True
         assert mode.is_grid_charging_wanted is False
 
     def test_low_battery_moves_house_to_grid_battery_resting(self):
@@ -119,6 +119,44 @@ class TestEconomyMode:
             update(mode, soc)
             assert mode.state == "economy_battery"
         update(mode, 15)
+        assert mode.state == "economy_grid"
+
+
+class TestEconomyRescue:
+
+    def test_grid_charges_from_4_to_10_then_rests_on_grid_until_resume(self):
+        mode = create_battery_mode("economy")
+        mode.low_battery_protection_soc_pct = 10
+        expected_states = (
+            (10, "economy_battery"), (9, "economy_grid"), (5, "economy_grid"), (4, "economy_grid_rescue"),
+            (5, "economy_grid_rescue"), (9, "economy_grid_rescue"), (10, "economy_grid"), (9, "economy_grid"),
+            (24, "economy_grid"), (25, "economy_battery"),
+        )
+        for soc, expected_state in expected_states:
+            update(mode, soc)
+            assert mode.state == expected_state, soc
+
+    def test_rescue_is_reported_and_grid_charges_on_sub(self):
+        mode = create_battery_mode("economy")
+        update(mode, 9)
+        assert "grid charging" in update(mode, 3)
+        assert_on_grid_charging(mode)
+
+    def test_lost_bms_pauses_the_rescue(self):
+        mode = create_battery_mode("economy")
+        update(mode, 3)
+        mode.update(8, battery_present=True, inverter_capacity_pct=10, bms_available=False)
+        assert mode.state == "economy_grid"
+        update(mode, 8)
+        assert mode.state == "economy_grid_rescue"
+
+    def test_leaving_economy_ends_the_rescue(self):
+        mode = create_battery_mode("economy")
+        update(mode, 3)
+        mode.select("normal")
+        assert mode.state == "normal_grid"
+        update(mode, 8)
+        mode.select("economy")
         assert mode.state == "economy_grid"
 
 

@@ -218,7 +218,7 @@ class DaxtromnInverter(PI30Connection):
 
     def set_max_total_charge_current(self, amps):
         """Program 02: solar plus grid charging current, battery side DC amps."""
-        return self._set_charge_current(f"MNCHGC0{amps:03d}", self.QPIRI_MAX_TOTAL_CHARGE_CURRENT_INDEX, amps)
+        return self._set_charge_current(f"MNCHGC{amps:03d}", self.QPIRI_MAX_TOTAL_CHARGE_CURRENT_INDEX, amps)
 
     def set_charger_source(self, pcp_command):
         failure_reason = self._command_failure_reason(pcp_command)
