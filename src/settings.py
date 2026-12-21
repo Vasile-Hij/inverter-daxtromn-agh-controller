@@ -51,8 +51,20 @@ MCB_LOCKOUT_STEPS_SECONDS = (1800, 3600, 7200)
 NORMAL_GRID_CHARGING_CURRENT_A = 50  # ~2.6kW
 QUICK_GRID_CHARGING_CURRENT_A = 90  # ~4.7kW
 MAX_UTILITY_CHARGING_CURRENT_OPTIONS_A = (2, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120, 130, 140, 150, 160)
-# LCD program 02: max total (solar + grid) charging current, held at the DAH BMS charge current limit (~7.4kW)
-MAX_TOTAL_CHARGING_CURRENT_A = 140
+# LCD program 02: max total (solar + grid) charging current, battery side DC amps
+# the value the inverter has been running; normal and quick_grid can grid-charge up to it, so it is not raised
+MAX_TOTAL_CHARGING_CURRENT_A = 100
+# economy's rescue charge: program 11 is ignored with the BMS connected (102A charged at 50A and at 20A), so
+# program 02 limits it; 60A is ~15A from grid, which with the house stays under 20A
+RESCUE_TOTAL_CHARGING_CURRENT_A = 60
+# economy on low battery: solar carries the house once this much would still charge the battery (more is asked
+# below Low Battery Protection SOC), and the house
+# goes back to grid when the battery has been discharging instead, both for this long; also stops grid charging
+# measured surplus reads about 250W too low on grid (2026-12-21: 660W expected, 920W at the battery after switching)
+SOLAR_HOUSE_START_SURPLUS_W = 0
+SOLAR_HOUSE_LOW_SOC_START_SURPLUS_W = 500
+SOLAR_HOUSE_STOP_SURPLUS_W = 0
+SOLAR_HOUSE_STABLE_SECONDS = 180
 
 POLL_INTERVAL_SECONDS = 5
 

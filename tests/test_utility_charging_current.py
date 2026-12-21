@@ -33,6 +33,9 @@ class TestProgram11PerMode:
     def test_economy_low_battery_runs_minimum(self):
         assert desired_amps("economy", 10) == 2
 
+    def test_economy_rescue_uses_normal_current(self):
+        assert desired_amps("economy", 3) == 50
+
     def test_house_on_battery_runs_minimum(self):
         assert desired_amps("normal", 60) == 2
         assert desired_amps("quick_grid", 85) == 2
