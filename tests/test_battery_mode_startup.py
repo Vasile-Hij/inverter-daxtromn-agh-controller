@@ -29,6 +29,7 @@ def create_monitor(*priority_reads, mode_name="economy"):
     monitor.last_applied_charger_source = None
     monitor._apply_charger_source = MagicMock()
     monitor._apply_max_total_charging_current = MagicMock()
+    monitor._is_total_charging_current_too_high = MagicMock(return_value=False)
     monitor._publish_battery_mode_state = MagicMock()
     monitor._load_initial_output_priority()
     return monitor

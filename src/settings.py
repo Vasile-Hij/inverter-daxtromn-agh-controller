@@ -60,6 +60,11 @@ MAX_TOTAL_CHARGING_CURRENT_A = 100
 # economy's rescue charge: program 11 is ignored with the BMS connected (102A charged at 50A and at 20A), so
 # program 02 limits it; 60A is ~15A from grid, which with the house stays under 20A
 RESCUE_TOTAL_CHARGING_CURRENT_A = 60
+# strong sun and no grid charging; stays below the BMS limit (140A) and the 150A battery fuse
+SOLAR_TOTAL_CHARGING_CURRENT_A = 120
+SOLAR_BOOST_START_PV_W = 4000
+SOLAR_BOOST_STABLE_SECONDS = 60
+SOLAR_BOOST_HOLD_SECONDS = 1800
 # economy on low battery: solar carries the house once this much would still charge the battery (more is asked
 # below Low Battery Protection SOC), and the house
 # goes back to grid when the battery has been discharging instead, both for this long; also stops grid charging

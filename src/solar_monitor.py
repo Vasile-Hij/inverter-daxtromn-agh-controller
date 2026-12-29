@@ -22,7 +22,7 @@ from energy.energy_ledger import EnergyLedger
 from energy.energy_sync import EnergySync
 from grid_limiter import GridLimiter
 from inverter.battery_mode import BatteryMode
-from inverter.solar_charging import SolarHouseDetector, solar_surplus_after_house_w
+from inverter.solar_charging import SolarChargingBoost, SolarHouseDetector, solar_surplus_after_house_w
 from inverter.voltage_thresholds import BatteryVoltageThresholds
 from inverter.inverter import DaxtromnInverter, BATTERY_CURRENT_NOISE_A, COMMAND_MAX_RETRIES
 from inverter.pi30 import is_number
@@ -81,6 +81,8 @@ class SolarMonitor:
             settings.ECONOMY_RESUME_SOC_PCT,
         )
         self.solar_house = SolarHouseDetector(settings.SOLAR_HOUSE_STOP_SURPLUS_W, settings.SOLAR_HOUSE_STABLE_SECONDS)
+        self.solar_charging_boost = SolarChargingBoost(
+            settings.SOLAR_BOOST_START_PV_W, settings.SOLAR_BOOST_STABLE_SECONDS, settings.SOLAR_BOOST_HOLD_SECONDS)
         self.voltage_thresholds = BatteryVoltageThresholds(settings.BACK_TO_GRID_V, settings.BACK_TO_BATTERY_V)
         self.normal_grid_charging_current_a = settings.NORMAL_GRID_CHARGING_CURRENT_A
         self.quick_grid_charging_current_a = settings.QUICK_GRID_CHARGING_CURRENT_A
@@ -430,10 +432,32 @@ class SolarMonitor:
         self.actual_total_charging_current_a = self.inverter.query_max_total_charge_current()
         print(f"initial program 02 max total charging current: {self.actual_total_charging_current_a}A", flush=True)
 
-    def _apply_max_total_charging_current(self):
-        desired_amps = settings.MAX_TOTAL_CHARGING_CURRENT_A
+    def _is_charging_from_solar_only(self):
+        return (self.battery_mode.desired_output_priority == "SBU" and self.last_applied_priority == "SBU"
+                and self.battery_mode.desired_charger_source == "no_grid_charging"
+                and self.last_applied_charger_source == "no_grid_charging"
+                and not self._bms_offline_fallback_active)
+
+    def _update_solar_charging_boost(self, pv_total_power_w, zmai_online, can_data, now):
+        bms_limit_a = (can_data or {}).get("bms_charge_current_limit_a") or 0
+        is_allowed = self._is_charging_from_solar_only() and bms_limit_a >= settings.SOLAR_TOTAL_CHARGING_CURRENT_A
+        grid_is_idle = (zmai_online and self.zmai_meter.power_w is not None
+                        and self.zmai_meter.power_w < settings.NPE_BOND_THRESHOLD_W)
+        self.solar_charging_boost.update(pv_total_power_w if grid_is_idle else 0, is_allowed, now)
+
+    def _desired_total_charging_current_a(self):
         if self.battery_mode.is_rescue_charging:
-            desired_amps = settings.RESCUE_TOTAL_CHARGING_CURRENT_A
+            return settings.RESCUE_TOTAL_CHARGING_CURRENT_A
+        if self.solar_charging_boost.is_active and self._is_charging_from_solar_only():
+            return settings.SOLAR_TOTAL_CHARGING_CURRENT_A
+        return settings.MAX_TOTAL_CHARGING_CURRENT_A
+
+    def _is_total_charging_current_too_high(self):
+        return (self.actual_total_charging_current_a is not None
+                and self.actual_total_charging_current_a > self._desired_total_charging_current_a())
+
+    def _apply_max_total_charging_current(self):
+        desired_amps = self._desired_total_charging_current_a()
         # a rejected value is retried only after the next mode verify re-reads program 02
         if desired_amps in (self.actual_total_charging_current_a, self._failed_total_charging_current_a):
             return
@@ -446,9 +470,9 @@ class SolarMonitor:
 
     def run(self):
         self._connect_mqtt()
+        self.npe_supervisor.start()
         self._load_initial_inverter_state()
         self.can_battery.start()
-        self.npe_supervisor.start()
         self.energy_sync.start()
         print("solar_monitor started", flush=True)
         notify_systemd("READY=1")
@@ -489,6 +513,8 @@ class SolarMonitor:
         can_data = self.can_battery.get_data() if self.can_battery.has_recent_data(now) else None
         battery_present, estimated_soc, battery_is_low, bms_available = self._assess_battery(inverter_data, can_data, now)
         self._check_bms_offline_fallback(inverter_data, bms_available, battery_present, now)
+        if inverter_data is not None:
+            self._update_solar_charging_boost(pv_total_power_w, zmai_online, can_data, now)
 
         if inverter_data is not None or bms_available:
             self._apply_battery_mode(estimated_soc, battery_present, bms_available)
@@ -782,8 +808,8 @@ class SolarMonitor:
             return
 
         self._apply_output_priority()
-        # the rescue's limit goes in before grid charging starts and is lifted only after it stops
-        if self.battery_mode.is_rescue_charging:
+        # a lower limit goes in before grid charging starts and is lifted only after it stops
+        if self.battery_mode.is_rescue_charging or self._is_total_charging_current_too_high():
             self._apply_max_total_charging_current()
         self._apply_charger_source()
         charger_source_applied = self.last_applied_charger_source == self.battery_mode.desired_charger_source
@@ -821,6 +847,9 @@ class SolarMonitor:
         rescue_is_limited = self.actual_total_charging_current_a == settings.RESCUE_TOTAL_CHARGING_CURRENT_A
         if self.battery_mode.is_rescue_charging and not rescue_is_limited:
             effective_charger = "no_grid_charging"
+        is_boosted = (self.actual_total_charging_current_a or 0) > settings.MAX_TOTAL_CHARGING_CURRENT_A
+        if effective_charger in settings.GRID_CHARGING_SOURCES and is_boosted:
+            effective_charger = "no_grid_charging"
         if effective_charger == self.last_applied_charger_source:
             return
         pcp_command = settings.CHARGER_SOURCE_TO_PCP[effective_charger]
@@ -854,6 +883,9 @@ class SolarMonitor:
         if self.actual_utility_charging_current_a is not None:
             self.client.publish(f"{settings.BASE_TOPIC}/inverter/program_11_actual_a",
                                 self.actual_utility_charging_current_a)
+        if self.actual_total_charging_current_a is not None:
+            self.client.publish(f"{settings.BASE_TOPIC}/inverter/program_02_actual_a",
+                                self.actual_total_charging_current_a)
 
         self.client.publish(f"{settings.BASE_TOPIC}/battery/discharge_stop_soc/state",
                             self.battery_mode.low_battery_protection_soc_pct)

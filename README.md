@@ -37,6 +37,7 @@ Selected in HA. SBU = house on battery, SUB = house on solar + grid.
 - Low Battery Protection (10%) and Economy Back To Battery (25%) are set in HA, at least 5% apart; the 4% and 10% of the grid charge are fixed in `battery_mode.py`.
 - On grid, the inverter still draws about 60W from the battery (about 10% per day), hence the 4% charge. It stops, or does not start, when solar can take over.
 - On low battery, solar takes over the house when it would leave something for the battery (at least 500W below 10%) for 3 min; the house returns to grid after 3 min of battery discharging, or at once at 4%.
+- Program 02 (total charging) is 100A. When solar is over 4kW for 1 min, the house is on battery, nothing charges from grid and the BMS allows it, it goes to 120A; back to 100A after 30 min without 4kW, and always before grid charging starts.
 - Charger source: PCP01 grid-charges, PCP02 is solar only, PCP03 is never sent (charges uncapped).
 - Programs 12/13 can be edited in HA only while the house is on battery: 46-51V / 48-56V, at least 2V apart.
 - Settings are kept in `soc_settings.json`; the inverter is re-checked every 10 min.
