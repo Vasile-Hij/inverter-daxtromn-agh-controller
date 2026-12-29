@@ -47,7 +47,8 @@ def notify_systemd(message):
     notify_socket.close()
 
 
-SOC_SETTING_KEYS = ("low_battery_protection_soc_pct", "grid_stop_charging_soc_pct", "grid_quick_charge_soc_pct")
+SOC_SETTING_KEYS = ("low_battery_protection_soc_pct", "grid_stop_charging_soc_pct", "grid_quick_charge_soc_pct",
+                    "economy_resume_soc_pct")
 VOLTAGE_SETTING_KEYS = ("back_to_grid_v", "back_to_battery_v")
 LIMITER_SETTING_KEYS = ("mcb_rating_a",)
 CHARGING_CURRENT_SETTING_KEYS = ("normal_grid_charging_current_a", "quick_grid_charging_current_a")
@@ -75,6 +76,7 @@ class SolarMonitor:
             settings.LOW_BATTERY_PROTECTION_SOC_PCT,
             settings.GRID_STOP_CHARGING_SOC_PCT,
             settings.GRID_QUICK_CHARGE_SOC_PCT,
+            settings.ECONOMY_RESUME_SOC_PCT,
         )
         self.solar_house = SolarHouseDetector(settings.SOLAR_HOUSE_STOP_SURPLUS_W, settings.SOLAR_HOUSE_STABLE_SECONDS)
         self.voltage_thresholds = BatteryVoltageThresholds(settings.BACK_TO_GRID_V, settings.BACK_TO_BATTERY_V)
@@ -119,6 +121,7 @@ class SolarMonitor:
             settings.PV2_RATIO_TOPIC: self._handle_pv2_ratio,
             settings.LOW_BATTERY_PROTECTION_SOC_TOPIC: self._handle_low_battery_protection_soc,
             settings.GRID_STOP_CHARGING_SOC_TOPIC: self._handle_grid_stop_charging_soc,
+            settings.ECONOMY_RESUME_SOC_TOPIC: self._handle_economy_resume_soc,
             settings.GRID_QUICK_CHARGE_SOC_TOPIC: self._handle_grid_quick_charge_soc,
             settings.BACK_TO_GRID_V_TOPIC: self._handle_back_to_grid_v,
             settings.BACK_TO_BATTERY_V_TOPIC: self._handle_back_to_battery_v,
@@ -204,6 +207,7 @@ class SolarMonitor:
         highest_allowed = min(
             self.battery_mode.grid_stop_charging_soc_pct - settings.GRID_STOP_CHARGING_MINIMUM_GAP_PCT,
             self.battery_mode.grid_quick_charge_soc_pct - 1,
+            self.battery_mode.economy_resume_soc_pct - settings.ECONOMY_RESUME_MINIMUM_GAP_PCT,
         )
 
         if value is None:
@@ -258,6 +262,20 @@ class SolarMonitor:
             return
         self.battery_mode.grid_stop_charging_soc_pct = value
         print(f"grid stop charging set to {value}%", flush=True)
+        self._save_soc_settings()
+
+    def _handle_economy_resume_soc(self, payload):
+        value = self._parse_soc_in_range(payload, settings.ECONOMY_RESUME_SOC_RANGE)
+        lowest_allowed = self.battery_mode.low_battery_protection_soc_pct + settings.ECONOMY_RESUME_MINIMUM_GAP_PCT
+
+        if value is None:
+            return
+        if value < lowest_allowed:
+            print(f"rejected economy back to battery {value}%: minimum is {lowest_allowed}% "
+                  f"(low battery protection + {settings.ECONOMY_RESUME_MINIMUM_GAP_PCT}%)", flush=True)
+            return
+        self.battery_mode.economy_resume_soc_pct = value
+        print(f"economy back to battery set to {value}%", flush=True)
         self._save_soc_settings()
 
     def _handle_grid_quick_charge_soc(self, payload):

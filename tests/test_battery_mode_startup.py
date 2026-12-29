@@ -15,7 +15,8 @@ def create_monitor(*priority_reads, mode_name="economy"):
     """A monitor just after start, with the inverter answering each priority query in turn."""
     monitor = SolarMonitor.__new__(SolarMonitor)
     monitor.battery_mode = BatteryMode(
-        low_battery_protection_soc_pct=10, grid_stop_charging_soc_pct=55, grid_quick_charge_soc_pct=80)
+        low_battery_protection_soc_pct=10, grid_stop_charging_soc_pct=55, grid_quick_charge_soc_pct=80,
+        economy_resume_soc_pct=25)
     monitor.battery_mode.select(mode_name)
     monitor.solar_house = MagicMock(is_solar_covering_house=False)
     monitor.inverter = MagicMock()

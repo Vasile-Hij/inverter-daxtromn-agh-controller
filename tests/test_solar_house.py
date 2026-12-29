@@ -9,7 +9,7 @@ from solar_monitor import SolarMonitor
 
 
 def create_low_battery_economy_mode():
-    mode = BatteryMode(10, 55, 80)
+    mode = BatteryMode(10, 55, 80, economy_resume_soc_pct=25)
     mode.select("economy")
     mode.update(9, battery_present=True, bms_available=True)
     return mode
@@ -79,7 +79,7 @@ def create_monitor(grid_w, soc=9):
     monitor.pv_efficiency = 0.93
     monitor.zmai_meter = SimpleNamespace(power_w=grid_w)
     monitor.solar_house = SolarHouseDetector(settings.SOLAR_HOUSE_STOP_SURPLUS_W, settings.SOLAR_HOUSE_STABLE_SECONDS)
-    monitor.battery_mode = BatteryMode(10, 55, 80)
+    monitor.battery_mode = BatteryMode(10, 55, 80, economy_resume_soc_pct=25)
     monitor.can_battery = SimpleNamespace(get_data=lambda: {"bms_soc_pct": soc})
     return monitor
 

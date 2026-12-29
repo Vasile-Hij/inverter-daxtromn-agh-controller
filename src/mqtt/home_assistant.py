@@ -99,6 +99,8 @@ NUMBERS = [
      settings.LOW_BATTERY_PROTECTION_SOC_TOPIC, *settings.LOW_BATTERY_PROTECTION_SOC_RANGE, 1, "%"),
     ("discharge_resume_soc", "Grid Stop Charging", f"{settings.BASE_TOPIC}/battery/discharge_resume_soc/state",
      settings.GRID_STOP_CHARGING_SOC_TOPIC, *settings.GRID_STOP_CHARGING_SOC_RANGE, 1, "%"),
+    ("economy_resume_soc", "Economy Back To Battery", f"{settings.BASE_TOPIC}/battery/economy_resume_soc/state",
+     settings.ECONOMY_RESUME_SOC_TOPIC, *settings.ECONOMY_RESUME_SOC_RANGE, 1, "%"),
     ("grid_quick_charge_soc", "Grid Quick Charge", f"{settings.BASE_TOPIC}/battery/grid_quick_charge_soc/state",
      settings.GRID_QUICK_CHARGE_SOC_TOPIC, *settings.GRID_QUICK_CHARGE_SOC_RANGE, 1, "%"),
     ("back_to_grid_v", "Back To Grid Voltage (prog 12)", f"{settings.BASE_TOPIC}/battery/back_to_grid_v/state",

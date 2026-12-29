@@ -4,7 +4,7 @@ output priority, charger source, the program 12/13 hold and whether program 11 g
 - normal: house on battery (SBU); below Low Battery Protection SOC the house moves to grid (SUB) and
   grid-charges up to Grid Stop Charging SOC, then back to battery
 - economy: below Low Battery Protection SOC the house moves to grid and the battery takes solar only, until
-  it is ECONOMY_RESUME_MARGIN_PCT above Low Battery Protection SOC, then back to battery (SBU, solar only);
+  Economy Back To Battery SOC, then back to battery (SBU, solar only);
   the inverter still draws ~60W from the battery on grid, so at ECONOMY_RESCUE_START_SOC_PCT the battery
   grid-charges up to ECONOMY_RESCUE_STOP_SOC_PCT while the house stays on grid; above the start SOC, solar
   carries the house (SBU, no grid charging) whenever it can also charge the battery
@@ -46,8 +46,6 @@ STATE_SETTINGS = {
 INVERTER_CAPACITY_STOP_MARGIN_PCT = 10
 NO_BATTERY_CONFIRM_CYCLES = 12
 QUICK_GRID_RESUME_MARGIN_PCT = 5
-# economy returns to battery this far above Low Battery Protection SOC; the gap stops SBU/SUB flapping
-ECONOMY_RESUME_MARGIN_PCT = 15
 ECONOMY_RESCUE_START_SOC_PCT = 4
 ECONOMY_RESCUE_STOP_SOC_PCT = 10
 
@@ -55,11 +53,13 @@ ECONOMY_RESCUE_STOP_SOC_PCT = 10
 class BatteryMode:
     """Chooses output priority, charger source and grid holds from the selected mode and SOC."""
 
-    def __init__(self, low_battery_protection_soc_pct, grid_stop_charging_soc_pct, grid_quick_charge_soc_pct):
+    def __init__(self, low_battery_protection_soc_pct, grid_stop_charging_soc_pct, grid_quick_charge_soc_pct,
+                 economy_resume_soc_pct):
         self.selected_mode = BATTERY_MODE_DEFAULT
         self.low_battery_protection_soc_pct = low_battery_protection_soc_pct
         self.grid_stop_charging_soc_pct = grid_stop_charging_soc_pct
         self.grid_quick_charge_soc_pct = grid_quick_charge_soc_pct
+        self.economy_resume_soc_pct = economy_resume_soc_pct
         self._on_grid = False
         self._economy_rescue_active = False
         self._economy_solar_house_active = False
@@ -206,7 +206,7 @@ class BatteryMode:
         if not self._on_grid:
             return soc_is_low
         if self.selected_mode == "economy":
-            return estimated_soc_pct < self.low_battery_protection_soc_pct + ECONOMY_RESUME_MARGIN_PCT
+            return estimated_soc_pct < self.economy_resume_soc_pct
         return estimated_soc_pct < self.grid_stop_charging_soc_pct
 
     def _decide_quick_grid_on_grid(self, estimated_soc_pct):
