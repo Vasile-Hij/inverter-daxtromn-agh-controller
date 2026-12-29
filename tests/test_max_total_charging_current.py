@@ -22,6 +22,8 @@ def make_monitor(soc, actual_amps, command_accepted=True):
     monitor.inverter.set_max_total_charge_current.return_value = command_accepted
     monitor.actual_total_charging_current_a = actual_amps
     monitor._failed_total_charging_current_a = None
+    monitor.solar_charging_boost = MagicMock(is_active=False)
+    monitor._desired_total_charging_current_a = lambda: SolarMonitor._desired_total_charging_current_a(monitor)
     return monitor
 
 

@@ -29,6 +29,7 @@ MEASUREMENT_SENSORS = [
     ("battery_discharge_power", "Battery Discharge 14.8kW", f"{settings.BASE_TOPIC}/derived/battery_discharge_power_w", "W", "power"),
     ("battery_soc_estimated", "Battery SOC (Estimated)", f"{settings.BASE_TOPIC}/derived/battery_soc_estimated_pct", "%", "battery"),
     ("program_11_actual", "Program 11 Actual", f"{settings.BASE_TOPIC}/inverter/program_11_actual_a", "A", "current"),
+    ("program_02_actual", "Program 02 Actual", f"{settings.BASE_TOPIC}/inverter/program_02_actual_a", "A", "current"),
     ("pv2_power", "PV2 Power", f"{settings.BASE_TOPIC}/derived/pv2_power_w", "W", "power"),
     ("pv_total_power", "PV Total Power", f"{settings.BASE_TOPIC}/derived/pv_total_power_w", "W", "power"),
     ("bms_voltage", "BMS Voltage", f"{settings.BASE_TOPIC}/can_battery/bms_voltage_v", "V", "voltage"),
