@@ -48,6 +48,10 @@ MEASUREMENT_SENSORS = [
 
 # (object_id, name, state_topic, unit, device_class)
 ENERGY_SENSORS = [
+    ("pv1_energy", "PV1 Energy", f"{settings.BASE_TOPIC}/derived/pv1_energy_kwh", "kWh", "energy"),
+    ("pv2_energy", "PV2 Energy", f"{settings.BASE_TOPIC}/derived/pv2_energy_kwh", "kWh", "energy"),
+    ("house_energy", "Inverter Output Energy", f"{settings.BASE_TOPIC}/derived/house_energy_kwh", "kWh", "energy"),
+    ("zmai_energy", "Grid Meter Counter (ZMAi-90)", f"{settings.BASE_TOPIC}/zmai/energy_kwh", "kWh", "energy"),
     ("battery_charge_energy", "Battery Charge Energy 14.8kW", f"{settings.BASE_TOPIC}/derived/battery_charge_energy_kwh", "kWh", "energy"),
     ("battery_discharge_energy", "Battery Discharge Energy 14.8kW", f"{settings.BASE_TOPIC}/derived/battery_discharge_energy_kwh", "kWh", "energy"),
     ("solar_production_energy", "Solar Production Energy", f"{settings.BASE_TOPIC}/derived/solar_production_energy_kwh", "kWh", "energy"),

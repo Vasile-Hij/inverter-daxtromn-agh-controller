@@ -71,6 +71,23 @@ SOLAR_HOUSE_STABLE_SECONDS = 180
 
 POLL_INTERVAL_SECONDS = 5
 
+ENERGY_DATABASE_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "energy.db")
+ENERGY_MAX_GAP_SECONDS = 300
+ENERGY_NAMES = ("pv1", "pv2", "house", "battery_charge", "battery_discharge", "solar_production", "grid_import")
+ENERGY_ENTITY_PREFIX = "sensor.control_room_zmai_daxtrom_rasp"
+ENERGY_STATISTIC_IDS = {
+    "pv1": f"{ENERGY_ENTITY_PREFIX}_pv1_energy",
+    "pv2": f"{ENERGY_ENTITY_PREFIX}_pv2_energy",
+    "house": f"{ENERGY_ENTITY_PREFIX}_inverter_output_energy",
+    "battery_charge": f"{ENERGY_ENTITY_PREFIX}_battery_charge_energy_14_8kw",
+    "battery_discharge": f"{ENERGY_ENTITY_PREFIX}_battery_discharge_energy_14_8kw",
+    "solar_production": f"{ENERGY_ENTITY_PREFIX}_solar_production_energy",
+    "grid_import": f"{ENERGY_ENTITY_PREFIX}_grid_import_energy",
+    "grid_meter": f"{ENERGY_ENTITY_PREFIX}_grid_meter_official",
+}
+HA_IP = os.environ.get("HA_IP")
+HA_TOKEN = os.environ.get("HA_TOKEN")
+
 MQTT_HOST = read_required_environment("MQTT_HOST")
 MQTT_PORT = int(read_required_environment("MQTT_PORT"))
 MQTT_USER = read_required_environment("MQTT_USER")

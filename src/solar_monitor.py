@@ -18,6 +18,8 @@ import settings
 from alarm import Alarm
 from batteries.battery import estimate_soc_from_voltage
 from batteries.can_battery import CanBattery
+from energy.energy_ledger import EnergyLedger
+from energy.energy_sync import EnergySync
 from grid_limiter import GridLimiter
 from inverter.battery_mode import BatteryMode
 from inverter.solar_charging import SolarHouseDetector, solar_surplus_after_house_w
@@ -107,10 +109,9 @@ class SolarMonitor:
 
         self.pv_efficiency = settings.PV_EFFICIENCY_DEFAULT
         self.pv2_pv1_ratio = settings.PV2_PV1_RATIO_DEFAULT
-        self.battery_charge_energy_kwh = 0.0
-        self.battery_discharge_energy_kwh = 0.0
-        self.solar_production_energy_kwh = 0.0
-        self.grid_import_energy_kwh = 0.0
+        self.energy_ledger = EnergyLedger(settings.ENERGY_DATABASE_FILE, settings.ENERGY_NAMES)
+        self.energy_sync = EnergySync(
+            settings.ENERGY_DATABASE_FILE, settings.HA_IP, settings.HA_TOKEN, settings.ENERGY_STATISTIC_IDS)
         self.last_battery_cycle_time = None
         self.last_energy_cycle_time = None
 
@@ -448,6 +449,7 @@ class SolarMonitor:
         self._load_initial_inverter_state()
         self.can_battery.start()
         self.npe_supervisor.start()
+        self.energy_sync.start()
         print("solar_monitor started", flush=True)
         notify_systemd("READY=1")
 
@@ -476,11 +478,12 @@ class SolarMonitor:
             self._publish_inverter_fields(inverter_data)
             battery_power_w = self._measure_battery_power(inverter_data, now)
             self._publish_battery_power(battery_power_w, now)
-            pv_total_power_w = self._estimate_pv_power(inverter_data, battery_power_w, grid_power_for_pv2)
+            pv_total_power_w = self._estimate_pv_power(inverter_data, battery_power_w, grid_power_for_pv2, zmai_online)
             self._update_solar_house(battery_power_w, zmai_online, now)
 
-        grid_power_for_energy = self.zmai_meter.power_w if zmai_online and self.zmai_meter.power_w is not None else None
-        self._accumulate_solar_grid_energy(pv_total_power_w, grid_power_for_energy, now)
+            self._accumulate_inverter_energy(inverter_data, pv_total_power_w, now)
+
+        self._publish_energy(now)
         self._publish_link_status(zmai_online, now)
         self._publish_can_battery(now)
         can_data = self.can_battery.get_data() if self.can_battery.has_recent_data(now) else None
@@ -514,6 +517,8 @@ class SolarMonitor:
             self.client.publish(f"{settings.BASE_TOPIC}/zmai/voltage_v", self.zmai_meter.voltage_v)
         if self.zmai_meter.current_a is not None:
             self.client.publish(f"{settings.BASE_TOPIC}/zmai/current_a", self.zmai_meter.current_a)
+        if self.zmai_meter.energy_kwh is not None:
+            self.client.publish(f"{settings.BASE_TOPIC}/zmai/energy_kwh", round(self.zmai_meter.energy_kwh, 3))
 
         zmai_online = self.zmai_meter.has_recent_data(now, settings.ZMAI_STALE_SECONDS)
         self.client.publish(f"{settings.BASE_TOPIC}/zmai/data_status", "online" if zmai_online else "offline")
@@ -558,30 +563,27 @@ class SolarMonitor:
 
     def _accumulate_battery_energy(self, battery_power_w, now):
         if self.last_battery_cycle_time is not None:
-            elapsed_hours = (now - self.last_battery_cycle_time) / 3600
-            if battery_power_w < 0:
-                self.battery_charge_energy_kwh += abs(battery_power_w) * elapsed_hours / 1000
-            elif battery_power_w > 0:
-                self.battery_discharge_energy_kwh += battery_power_w * elapsed_hours / 1000
-
-            self.client.publish(f"{settings.BASE_TOPIC}/derived/battery_charge_energy_kwh", round(self.battery_charge_energy_kwh, 3))
-            self.client.publish(f"{settings.BASE_TOPIC}/derived/battery_discharge_energy_kwh", round(self.battery_discharge_energy_kwh, 3))
+            elapsed_seconds = min(now - self.last_battery_cycle_time, settings.ENERGY_MAX_GAP_SECONDS)
+            self.energy_ledger.add_power("battery_charge", -battery_power_w, elapsed_seconds)
+            self.energy_ledger.add_power("battery_discharge", battery_power_w, elapsed_seconds)
         self.last_battery_cycle_time = now
 
-    def _accumulate_solar_grid_energy(self, pv_total_power_w, grid_power_w, now):
+    def _accumulate_inverter_energy(self, inverter_data, pv_total_power_w, now):
         if self.last_energy_cycle_time is not None:
-            elapsed_hours = (now - self.last_energy_cycle_time) / 3600
-
-            if pv_total_power_w > 0:
-                self.solar_production_energy_kwh += pv_total_power_w * elapsed_hours / 1000
-            if grid_power_w is not None and grid_power_w > 0:
-                self.grid_import_energy_kwh += grid_power_w * elapsed_hours / 1000
-
-            self.client.publish(f"{settings.BASE_TOPIC}/derived/solar_production_energy_kwh",
-                                round(self.solar_production_energy_kwh, 3))
-            self.client.publish(f"{settings.BASE_TOPIC}/derived/grid_import_energy_kwh",
-                                round(self.grid_import_energy_kwh, 3))
+            elapsed_seconds = min(now - self.last_energy_cycle_time, settings.ENERGY_MAX_GAP_SECONDS)
+            pv1_power_w = inverter_data.get("pv1_power_w", 0)
+            self.energy_ledger.add_power("pv1", pv1_power_w, elapsed_seconds)
+            self.energy_ledger.add_power("pv2", pv_total_power_w - pv1_power_w, elapsed_seconds)
+            self.energy_ledger.add_power("solar_production", pv_total_power_w, elapsed_seconds)
+            self.energy_ledger.add_power("house", inverter_data.get("ac_output_power_w", 0), elapsed_seconds)
         self.last_energy_cycle_time = now
+
+    def _publish_energy(self, now):
+        if self.zmai_meter.energy_kwh is not None:
+            self.energy_ledger.follow_grid_meter(self.zmai_meter.energy_kwh)
+        self.energy_ledger.save(now)
+        for name, total_kwh in self.energy_ledger.totals_kwh.items():
+            self.client.publish(f"{settings.BASE_TOPIC}/derived/{name}_energy_kwh", round(total_kwh, 3))
 
     def _pv_total_from_ratio(self, pv1_power_w):
         if pv1_power_w > settings.PV2_RATIO_MIN_PV1_W:
@@ -614,14 +616,17 @@ class SolarMonitor:
             return self._inverter_battery_power(inverter_data)
         return -bms_data["bms_current_a"] * bms_data["bms_voltage_v"]
 
-    def _estimate_pv_power(self, inverter_data, battery_contribution_w, grid_power_w):
+    def _estimate_pv_power(self, inverter_data, battery_contribution_w, grid_power_w, zmai_online=True):
         if "ac_output_power_w" not in inverter_data or "pv1_power_w" not in inverter_data:
             return 0
         if battery_contribution_w is None:
             return 0
 
-        total_pv_w = self._estimate_total_pv_watts(inverter_data, battery_contribution_w, grid_power_w)
         pv1_power_w = inverter_data["pv1_power_w"]
+        if zmai_online:
+            total_pv_w = self._estimate_total_pv_watts(inverter_data, battery_contribution_w, grid_power_w)
+        else:
+            total_pv_w = self._pv_total_from_ratio(pv1_power_w)
         pv2_power_w = max(total_pv_w - pv1_power_w, 0)
         pv_total_power_w = pv1_power_w + pv2_power_w
 
@@ -854,6 +859,8 @@ class SolarMonitor:
                             self.battery_mode.low_battery_protection_soc_pct)
         self.client.publish(f"{settings.BASE_TOPIC}/battery/discharge_resume_soc/state",
                             self.battery_mode.grid_stop_charging_soc_pct)
+        self.client.publish(f"{settings.BASE_TOPIC}/battery/economy_resume_soc/state",
+                            self.battery_mode.economy_resume_soc_pct)
         self.client.publish(f"{settings.BASE_TOPIC}/battery/grid_quick_charge_soc/state",
                             self.battery_mode.grid_quick_charge_soc_pct)
         # battery mode drives 12/13, so HA shows the pair the mode wants; a rejected edit snaps back here

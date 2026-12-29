@@ -5,6 +5,8 @@ ZMAI_POWER_TOPIC = f"{ZMAI_TOPIC_PREFIX}/power/get"
 ZMAI_VOLTAGE_TOPIC = f"{ZMAI_TOPIC_PREFIX}/voltage/get"
 ZMAI_CURRENT_TOPIC = f"{ZMAI_TOPIC_PREFIX}/current/get"
 ZMAI_RELAY_TOPIC = f"{ZMAI_TOPIC_PREFIX}/1/get"
+ZMAI_ENERGY_TOPIC = f"{ZMAI_TOPIC_PREFIX}/energycounter/get"
+WATT_HOURS_PER_KWH = 1000
 
 
 class ZmaiMeter:
@@ -19,6 +21,7 @@ class ZmaiMeter:
         self.voltage_v = None
         self.current_a = None
         self.relay_is_on = None
+        self.energy_kwh = None
         self._last_update_time = None
 
     def on_message(self, topic, payload, now):
@@ -34,6 +37,8 @@ class ZmaiMeter:
             self.current_a = value
         elif topic == ZMAI_RELAY_TOPIC:
             self.relay_is_on = value != 0
+        elif topic == ZMAI_ENERGY_TOPIC:
+            self.energy_kwh = value / WATT_HOURS_PER_KWH
 
     def has_recent_data(self, now, stale_seconds):
         if self._last_update_time is None:
