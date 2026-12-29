@@ -15,7 +15,7 @@ from solar_monitor import SolarMonitor
 
 def make_monitor(soc, actual_amps, command_accepted=True):
     monitor = MagicMock(spec=SolarMonitor)
-    monitor.battery_mode = BatteryMode(10, 55, 80)
+    monitor.battery_mode = BatteryMode(10, 55, 80, economy_resume_soc_pct=25)
     monitor.battery_mode.select("economy")
     monitor.battery_mode.update(soc, battery_present=True, bms_available=True)
     monitor.inverter = MagicMock()

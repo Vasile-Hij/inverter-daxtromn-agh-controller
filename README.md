@@ -23,8 +23,8 @@ Selected in HA. SBU = house on battery, SUB = house on solar + grid.
 
 | Mode | When | Priority | Battery charges from |
 |---|---|---|---|
-| economy | down to 10% | SBU | solar |
-| economy | 9% or less, until 25% | SUB | solar |
+| economy | down to Low Battery Protection (10%) | SBU | solar |
+| economy | below it, until Economy Back To Battery (25%) | SUB | solar |
 | economy | below 25%, but above 4% and solar covers the house and still charges the battery | SBU | solar |
 | economy | 4% or less, until 10%, unless solar can take over, then solar only until 25% | SUB | grid + solar |
 | normal | above Low Battery Protection | SBU | solar |
@@ -34,7 +34,7 @@ Selected in HA. SBU = house on battery, SUB = house on solar + grid.
 | any | no battery | SUB | - |
 | normal, quick_grid | no BMS and no solar for 3h | SUB | grid + solar |
 
-- Economy's 10% is Low Battery Protection (HA); 25% is 15% above it; 4% and 10% are fixed in `battery_mode.py`.
+- Low Battery Protection (10%) and Economy Back To Battery (25%) are set in HA, at least 5% apart; the 4% and 10% of the grid charge are fixed in `battery_mode.py`.
 - On grid, the inverter still draws about 60W from the battery (about 10% per day), hence the 4% charge. It stops, or does not start, when solar can take over.
 - On low battery, solar takes over the house when it would leave something for the battery (at least 500W below 10%) for 3 min; the house returns to grid after 3 min of battery discharging, or at once at 4%.
 - Charger source: PCP01 grid-charges, PCP02 is solar only, PCP03 is never sent (charges uncapped).

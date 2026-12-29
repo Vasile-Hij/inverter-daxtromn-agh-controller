@@ -20,3 +20,4 @@ __pycache__/
 CACHEDIR.TAG
 soc_settings.json
 readings/
+energy.db*

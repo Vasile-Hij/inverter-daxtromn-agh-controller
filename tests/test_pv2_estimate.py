@@ -200,3 +200,21 @@ class TestPvTotalFromRatio:
     def test_zero(self):
         monitor = make_monitor()
         assert monitor._pv_total_from_ratio(0) == 0
+
+
+class TestMeterOffline:
+
+    def estimate(self, zmai_online, ac_output_w, pv1_power_w):
+        monitor = make_monitor()
+        monitor.client = MagicMock()
+        data = inverter_data(ac_output_w=ac_output_w, pv1_power_w=pv1_power_w)
+        return SolarMonitor._estimate_pv_power(monitor, data, 0, None, zmai_online)
+
+    def test_house_load_at_night_is_not_counted_as_solar(self):
+        assert self.estimate(False, ac_output_w=1000, pv1_power_w=2) == 2
+
+    def test_daytime_uses_ratio(self):
+        assert abs(self.estimate(False, ac_output_w=1000, pv1_power_w=500) - 800) < 1
+
+    def test_online_meter_keeps_energy_balance(self):
+        assert abs(self.estimate(True, ac_output_w=1000, pv1_power_w=500) - 1000 / 0.93) < 1

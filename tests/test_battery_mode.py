@@ -1,11 +1,12 @@
 from inverter.battery_mode import (
     BatteryMode, BATTERY_MODES, BATTERY_MODE_DEFAULT, NO_BATTERY_CONFIRM_CYCLES, QUICK_GRID_RESUME_MARGIN_PCT,
-    STATE_SETTINGS, ECONOMY_RESUME_MARGIN_PCT,
+    STATE_SETTINGS,
 )
 
 
 def create_battery_mode(mode_name=BATTERY_MODE_DEFAULT):
-    mode = BatteryMode(low_battery_protection_soc_pct=16, grid_stop_charging_soc_pct=55, grid_quick_charge_soc_pct=80)
+    mode = BatteryMode(low_battery_protection_soc_pct=16, grid_stop_charging_soc_pct=55, grid_quick_charge_soc_pct=80,
+                       economy_resume_soc_pct=31)
     mode.select(mode_name)
     return mode
 
@@ -101,14 +102,14 @@ class TestEconomyMode:
     def test_stays_on_grid_below_resume_soc(self):
         mode = create_battery_mode("economy")
         update(mode, 7)
-        for soc in (10, 16, 17, 16 + ECONOMY_RESUME_MARGIN_PCT - 1):
+        for soc in (10, 16, 17, 31 - 1):
             update(mode, soc)
             assert mode.state == "economy_grid"
 
     def test_resume_soc_returns_house_to_battery(self):
         mode = create_battery_mode("economy")
         update(mode, 7)
-        update(mode, 16 + ECONOMY_RESUME_MARGIN_PCT)
+        update(mode, 31)
         assert mode.state == "economy_battery"
         assert_on_battery(mode, "no_grid_charging")
 
@@ -127,6 +128,7 @@ class TestEconomyRescue:
     def test_grid_charges_from_4_to_10_then_rests_on_grid_until_resume(self):
         mode = create_battery_mode("economy")
         mode.low_battery_protection_soc_pct = 10
+        mode.economy_resume_soc_pct = 25
         expected_states = (
             (10, "economy_battery"), (9, "economy_grid"), (5, "economy_grid"), (4, "economy_grid_rescue"),
             (5, "economy_grid_rescue"), (9, "economy_grid_rescue"), (10, "economy_grid"), (9, "economy_grid"),

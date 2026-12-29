@@ -27,6 +27,9 @@ LOW_BATTERY_PROTECTION_SOC_PCT = 10
 LOW_BATTERY_PROTECTION_SOC_RANGE = (10, 50)
 GRID_STOP_CHARGING_MINIMUM_GAP_PCT = 15
 GRID_STOP_CHARGING_SOC_PCT = 30
+ECONOMY_RESUME_MINIMUM_GAP_PCT = 5
+ECONOMY_RESUME_SOC_PCT = 25
+ECONOMY_RESUME_SOC_RANGE = (LOW_BATTERY_PROTECTION_SOC_RANGE[0] + ECONOMY_RESUME_MINIMUM_GAP_PCT, 100)
 GRID_STOP_CHARGING_SOC_RANGE = (LOW_BATTERY_PROTECTION_SOC_RANGE[0] + GRID_STOP_CHARGING_MINIMUM_GAP_PCT, 100)
 GRID_QUICK_CHARGE_SOC_PCT = 90
 SOC_SETTINGS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "soc_settings.json")
@@ -68,6 +71,23 @@ SOLAR_HOUSE_STABLE_SECONDS = 180
 
 POLL_INTERVAL_SECONDS = 5
 
+ENERGY_DATABASE_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "energy.db")
+ENERGY_MAX_GAP_SECONDS = 300
+ENERGY_NAMES = ("pv1", "pv2", "house", "battery_charge", "battery_discharge", "solar_production", "grid_import")
+ENERGY_ENTITY_PREFIX = "sensor.control_room_zmai_daxtrom_rasp"
+ENERGY_STATISTIC_IDS = {
+    "pv1": f"{ENERGY_ENTITY_PREFIX}_pv1_energy",
+    "pv2": f"{ENERGY_ENTITY_PREFIX}_pv2_energy",
+    "house": f"{ENERGY_ENTITY_PREFIX}_inverter_output_energy",
+    "battery_charge": f"{ENERGY_ENTITY_PREFIX}_battery_charge_energy_14_8kw",
+    "battery_discharge": f"{ENERGY_ENTITY_PREFIX}_battery_discharge_energy_14_8kw",
+    "solar_production": f"{ENERGY_ENTITY_PREFIX}_solar_production_energy",
+    "grid_import": f"{ENERGY_ENTITY_PREFIX}_grid_import_energy",
+    "grid_meter": f"{ENERGY_ENTITY_PREFIX}_grid_meter_official",
+}
+HA_IP = os.environ.get("HA_IP")
+HA_TOKEN = os.environ.get("HA_TOKEN")
+
 MQTT_HOST = read_required_environment("MQTT_HOST")
 MQTT_PORT = int(read_required_environment("MQTT_PORT"))
 MQTT_USER = read_required_environment("MQTT_USER")
@@ -87,6 +107,7 @@ PV_EFFICIENCY_DEFAULT = 0.93
 BATTERY_MODE_TOPIC = f"{BASE_TOPIC}/battery_mode/set"
 LOW_BATTERY_PROTECTION_SOC_TOPIC = f"{BASE_TOPIC}/battery/discharge_stop_soc/set"
 GRID_STOP_CHARGING_SOC_TOPIC = f"{BASE_TOPIC}/battery/discharge_resume_soc/set"
+ECONOMY_RESUME_SOC_TOPIC = f"{BASE_TOPIC}/battery/economy_resume_soc/set"
 GRID_QUICK_CHARGE_SOC_TOPIC = f"{BASE_TOPIC}/battery/grid_quick_charge_soc/set"
 BACK_TO_GRID_V_TOPIC = f"{BASE_TOPIC}/battery/back_to_grid_v/set"
 BACK_TO_BATTERY_V_TOPIC = f"{BASE_TOPIC}/battery/back_to_battery_v/set"

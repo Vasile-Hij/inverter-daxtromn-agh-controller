@@ -14,7 +14,7 @@ from solar_monitor import SolarMonitor
 
 def desired_amps(selected_mode, soc):
     monitor = MagicMock(spec=SolarMonitor)
-    monitor.battery_mode = BatteryMode(16, 55, 80)
+    monitor.battery_mode = BatteryMode(16, 55, 80, economy_resume_soc_pct=25)
     monitor.battery_mode.select(selected_mode)
     monitor.battery_mode.update(soc, battery_present=True, bms_available=True)
     monitor.normal_grid_charging_current_a = 50

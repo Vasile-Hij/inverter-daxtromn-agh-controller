@@ -15,7 +15,7 @@ from solar_monitor import SolarMonitor
 
 def make_monitor(selected_mode="normal"):
     monitor = MagicMock(spec=SolarMonitor)
-    monitor.battery_mode = BatteryMode(16, 55, 80)
+    monitor.battery_mode = BatteryMode(16, 55, 80, economy_resume_soc_pct=25)
     monitor.battery_mode.select(selected_mode)
     monitor.grid_limiter = GridLimiter(32, (1800, 3600, 7200))
     monitor._bms_offline_fallback_active = False
