@@ -118,3 +118,12 @@ def test_one_kilowatt_of_sun_is_enough_from_low_battery_protection_up(soc, expec
 
 def test_no_surplus_keeps_the_house_on_grid_at_any_soc():
     assert run(create_monitor(740, 20), 700, 0, 900) is False
+
+
+def test_grid_charging_stops_at_the_low_battery_protection_set_in_home_assistant():
+    mode = create_low_battery_economy_mode()
+    mode.low_battery_protection_soc_pct = 12
+    for soc, expected_state in (
+            (4, "economy_grid_rescue"), (10, "economy_grid_rescue"), (11, "economy_grid_rescue"),
+            (12, "economy_grid"), (24, "economy_grid"), (25, "economy_battery")):
+        assert update(mode, soc, False) == expected_state, soc
