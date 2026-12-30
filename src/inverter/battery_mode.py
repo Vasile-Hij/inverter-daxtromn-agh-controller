@@ -6,7 +6,7 @@ output priority, charger source, the program 12/13 hold and whether program 11 g
 - economy: below Low Battery Protection SOC the house moves to grid and the battery takes solar only, until
   Economy Back To Battery SOC, then back to battery (SBU, solar only);
   the inverter still draws ~60W from the battery on grid, so at ECONOMY_RESCUE_START_SOC_PCT the battery
-  grid-charges up to ECONOMY_RESCUE_STOP_SOC_PCT while the house stays on grid; above the start SOC, solar
+  grid-charges up to Low Battery Protection SOC while the house stays on grid; above the start SOC, solar
   carries the house (SBU, no grid charging) whenever it can also charge the battery
 - quick_grid: house on grid, grid-charging whenever SOC is below Grid Quick Charge SOC; at the target
   the house runs on battery with solar only, and grid charging resumes QUICK_GRID_RESUME_MARGIN_PCT below
@@ -47,7 +47,6 @@ INVERTER_CAPACITY_STOP_MARGIN_PCT = 10
 NO_BATTERY_CONFIRM_CYCLES = 12
 QUICK_GRID_RESUME_MARGIN_PCT = 5
 ECONOMY_RESCUE_START_SOC_PCT = 4
-ECONOMY_RESCUE_STOP_SOC_PCT = 10
 
 
 class BatteryMode:
@@ -191,7 +190,7 @@ class BatteryMode:
             return
         if soc_pct <= ECONOMY_RESCUE_START_SOC_PCT:
             self._economy_rescue_active = True
-        if soc_pct >= ECONOMY_RESCUE_STOP_SOC_PCT:
+        if soc_pct >= self.low_battery_protection_soc_pct:
             self._economy_rescue_active = False
 
     def _update_economy_solar_house(self, soc_pct):
